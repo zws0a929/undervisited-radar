@@ -1,38 +1,41 @@
 # Undervisited Radar
 
-An offline forecaster that ranks the Roblox games most likely to break
-out — to pass 100,000 total visits within the 30 days after a snapshot —
-among the games under 25,000 visits.
-
-Built for make.fun's bounty
-[Undervisited Radar: Rank the Next Roblox Breakout](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4).
+A forecaster for the make.fun bounty
+[Undervisited Radar: Rank the Next Roblox Breakout](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4):
+given a snapshot of small Roblox games, it names the under-25,000-visit games
+most likely to reach 100,000 visits within the next 30 days.
 
 ## How it works
 
 `main.py` (Python 3.13, standard library only) reads a snapshot from
-`/input/<id>.in` and writes `{"ranked": [...]}` — at most ten eligible
-game ids, likeliest first — to `/output/<id>.out`.
+`/input/<id>.in` and writes `{"ranked": [...]}` to `/output/<id>.out`.
 
-1. **Spike cleaning.** A day that jumps to more than 3× the median of
-   the three days before it is a one-day spike; the spike and its
-   decaying tail are replaced by the baseline, so a flat game cannot
-   masquerade as a growing one.
-2. **Robust trend.** Weekly growth (log ratio of the second week's
-   median daily visits to the first week's) and the log-linear slope of
-   the last ten days, both taken from the cleaned series.
-3. **Projection.** A model fitted on the twelve public practice
-   snapshots turns trend, level, favourites share and session length
-   into an estimated next-30-days daily rate, and from that a breakout
-   probability for each game. Games with only a few days of history
-   are scored by a separate, more cautious model.
-4. **Week sense.** The count of steadily growing games and the
-   platform's overall drift tell a viral week from a quiet one — and
-   from a week where nothing breaks out, in which case the answer is
-   an empty list (the only answer that scores there). In a viral week
-   the list is filled to ten, since extra picks then cost nothing.
+1. **Spike scrubbing.** A day over 3x the median of the three days before it
+   is treated as a one-day spike; the spike and its decaying tail are replaced
+   by the local baseline, so a single viral day cannot fake growth.
+2. **Trend + level.** Each game is summarised by its weekly log growth, the
+   log-linear slope of its last ten days, its recent daily level, its
+   favourites share and its session length. A least-squares fit on the twelve
+   public practice weeks maps these to the log of the next-30-days daily
+   rate, and the breakout probability is the normal tail above the daily
+   rate the game still needs to reach 100,000.
+3. **New games get their own fit.** With four or fewer days of history every
+   launch looks steep, so launches are scored on launch level (capped — a
+   gigantic first day usually fades), favourites share, session length and
+   the whole launch ramp instead.
+4. **Week sense.** The median weekly growth of the established games says
+   what kind of week it is: a sharply falling platform means almost nothing
+   breaks out, so the answer is the empty list; a surging platform fills
+   the list to ten; in between, only the surest few are named.
 
-On the public examples it scores 92 of 100 dev points: the example
-scores 1.000, eleven of the twelve practice snapshots pass at the
-0.4 bar, and all three no-breakout practice weeks are answered with
-empty lists. It runs in under 0.1 s per case and is fully
-deterministic — no randomness, no clock, no network.
+The program is fully deterministic — no randomness, no clock, no network —
+and runs in well under a second per snapshot.
+
+Local dev check with the kit's checker: 92/100 (the worked example and 11
+of the 12 practice snapshots pass at bar 0.4; only p02 falls short, at
+0.296).
+
+## Files
+
+- `main.py` — the whole entry
+- `LICENSE` — MIT
